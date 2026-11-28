@@ -1,0 +1,2 @@
+# Count dist/ as our own source (GitHub otherwise treats dist/ as vendored), so CodeQL default setup detects JavaScript.
+dist/** linguist-vendored=false
