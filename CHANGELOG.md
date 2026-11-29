@@ -1,6 +1,16 @@
 # Evipedia Extension - Change Log
 
 
+### v0.4.5 — 2026-11-29
+
+* **Hover card title** — the title is the review's topic, e.g. "Topical NMN for Hair Regrowth"
+  instead of "Topical NMN", so it is clear which review the sentence comes from when several
+  reviews share one name.
+* **A name that several reviews share** — "Fisetin" leads to the general Health & Longevity
+  review, whatever the order of the reviews in Evipedia's file.
+* **Ambiguous words** — the built-in list ("his", "may", "acid", ...) is gone. Evipedia holds
+  such names back itself, so a new one no longer needs a new version of the extension.
+
 ### v0.4.4 — 2026-11-29
 
 * **The right review for a shared name** — when two reviews carry the same alternate name, the

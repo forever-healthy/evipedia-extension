@@ -27,10 +27,8 @@
   };
 
   // See widget.js for the rationale behind these two layers of false-positive control.
-  var AUTO_STOPWORDS = { "his": 1, "gal": 1, "sar": 1, "acid": 1, "adam": 1, "molly": 1,
-    "elder": 1, "bailing": 1, "vegetal": 1, "melissa": 1,
-    "gegen": 1,    // gegen: German "against" (Kudzu alias)
-    "may": 1 };    // may: the verb / month (Hawthorn alias)
+  // Layer 2, the ambiguous names, is held back by Evipedia's stop lists:
+  // /reviews.json delivers them in `ambiguous_names`, which this file does not read.
 
   var config = null;
   var indexPromise = null;
@@ -102,6 +100,13 @@
     }
   }
 
+  // The card's title: the review's topic ("Topical NMN for Hair Regrowth"), so
+  // the reader sees which review the sentence comes from when several reviews
+  // share one name. Falls back to the bare name.
+  function cardTitle(review) {
+    return String(review.canonical_topic || review.canonical_name || "");
+  }
+
   function buildIndex(reviews) {
     var data = { byKey: {}, names: [], acronymForms: {} };
     if (!Array.isArray(reviews)) return data;
@@ -118,6 +123,19 @@
     function claim(k, review) {
       var key = norm(k);
       if (key && !data.byKey[key]) { data.byKey[key] = review; strong[key] = true; }
+    }
+    // Several reviews can share one CANONICAL name ("Fisetin" for Health &
+    // Longevity and as a Senolytic Therapy). The general review takes the name
+    // whatever the order in reviews.json; with no general review the first one
+    // keeps it. A key held through a slug, id or permalink tail is never taken.
+    var byName = {}; // keys claimed through a canonical name
+    function claimName(k, review) {
+      var key = norm(k);
+      if (!key) return;
+      var cur = data.byKey[key];
+      if (!cur) { data.byKey[key] = review; strong[key] = true; byName[key] = true; }
+      else if (byName[key] && isGeneralTopic(review) && !isGeneralTopic(cur))
+        data.byKey[key] = review;
     }
     // When an ALTERNATE name matches two reviews, rank the candidates:
     //   1. the general health-&-longevity review over a condition-specific one
@@ -141,8 +159,9 @@
     }
     // Pass 1: strong keys — slug, id, canonical name, permalink tail.
     reviews.forEach(function (review) {
-      [review.slug, review.id, review.canonical_name, permalinkTail(review.permalink)]
+      [review.slug, review.id, permalinkTail(review.permalink)]
         .forEach(function (k) { claim(k, review); });
+      claimName(review.canonical_name, review);
     });
     // Pass 2: alternate names — only for keys no strong key already took, with
     // the generic-preference tie-break above when two alternates collide.
@@ -256,7 +275,7 @@
       }
       var body = el("div", "body");
       body.appendChild(el("p", "kicker", "evipedia · evidence review"));
-      body.appendChild(el("p", "title", review.canonical_name));
+      body.appendChild(el("p", "title", cardTitle(review)));
       body.appendChild(el("p", "conclusion", firstSentence(review.er_conclusion)));
       var more = el("a", "more", "See the review →");
       more.href = reviewUrl(review.permalink);
@@ -377,7 +396,7 @@
     var uniq = {};
     data.names.forEach(function (n) {
       var t = String(n == null ? "" : n).trim();
-      if (t.length >= config.minAutoLength && !AUTO_STOPWORDS[t.toLowerCase()]) {
+      if (t.length >= config.minAutoLength) {
         uniq[t.toLowerCase()] = t;
       }
     });
