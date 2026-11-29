@@ -17,6 +17,8 @@ The extension currently recognizes **5,100+ terms across 780+ evidence reviews**
 
 > **BETA** Feedback and bug reports are welcome via [GitHub issues](https://github.com/forever-healthy/evipedia-extension/issues).
 
+This project is part of the Forever Healthy [Longevity AI Stack](https://forever-healthy.org/longevity-ai-stack/).
+
 ## Install
 
 > Chrome Web Store, Firefox Add-ons, and Safari App Store listings coming soon.
