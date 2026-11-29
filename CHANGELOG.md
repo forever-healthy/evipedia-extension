@@ -1,6 +1,13 @@
 # Evipedia Extension - Change Log
 
 
+### v0.4.6 — 2026-11-29
+
+* **Far less to download** — the extension loads Evipedia's new compact index (about 120 KB
+  instead of 616 KB), keeps it on the device and fetches it at most once a day. Before, it was
+  fetched again on each website. The hover cards are unchanged.
+* **Hover card** — the sentence on the card is cut by Evipedia now, no longer by the extension.
+
 ### v0.4.5 — 2026-11-29
 
 * **Hover card title** — the title is the review's topic, e.g. "Topical NMN for Hair Regrowth"

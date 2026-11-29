@@ -12,7 +12,6 @@
   if (window.__evipediaExtension) return;
   window.__evipediaExtension = true;
 
-  var VERSION = "0.1.0";
   var BASE_URL = "https://evipedia.ai";
   var ATTR = "data-evipedia";
 
@@ -184,12 +183,54 @@
     return data;
   }
 
+  // The reviews come from Evipedia's compact index: per review the names, the
+  // topic, the link and the one sentence the card shows. The extension keeps its
+  // own copy in chrome.storage.local and fetches at most once a day, whatever
+  // site the user is on: a fetch from a page lands in that site's own HTTP cache,
+  // so without the copy every new site would download the file again.
+  // NB: diverges from widget.js, which has no storage and fetches per page.
+  var REVIEWS_URL = BASE_URL + "/reviews-compact.json";
+  var REVIEWS_KEY = "reviewsCompact";
+  var REVIEWS_MAX_AGE = 24 * 60 * 60 * 1000;
+
+  function storedReviews() {
+    return new Promise(function (resolve) {
+      try {
+        chrome.storage.local.get(REVIEWS_KEY, function (o) {
+          resolve(chrome.runtime.lastError ? null : ((o && o[REVIEWS_KEY]) || null));
+        });
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function fetchReviews() {
+    return fetch(REVIEWS_URL)
+      .then(function (r) {
+        if (!r.ok) throw new Error("reviews-compact.json HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (raw) {
+        if (!Array.isArray(raw) || !raw.length) throw new Error("reviews-compact.json is empty");
+        try {
+          var o = {}; o[REVIEWS_KEY] = { fetchedAt: Date.now(), reviews: raw };
+          chrome.storage.local.set(o);
+        } catch (e) {}
+        return raw;
+      });
+  }
+
   function loadIndex() {
     if (!indexPromise) {
-      indexPromise = fetch(BASE_URL + "/reviews.json")
-        .then(function (r) {
-          if (!r.ok) throw new Error("reviews.json HTTP " + r.status);
-          return r.json();
+      indexPromise = storedReviews()
+        .then(function (s) {
+          var have = !!(s && Array.isArray(s.reviews) && s.reviews.length);
+          var age = have ? Date.now() - s.fetchedAt : -1;
+          if (have && age >= 0 && age < REVIEWS_MAX_AGE) return s.reviews;
+          // No copy, or an old one: fetch. If that fails, an old copy still serves.
+          return fetchReviews().catch(function (err) {
+            if (have) return s.reviews;
+            throw err;
+          });
         })
         .then(function (raw) { return buildIndex(raw); })
         .catch(function () { return { byKey: {}, names: [] }; });
@@ -200,22 +241,6 @@
   // ---- card UI (Shadow DOM) -------------------------------------------------
   // NB: diverges from widget.js — the card is built with DOM APIs/textContent
   // instead of innerHTML+escapeHtml (see render()), so escapeHtml is not needed.
-
-  var ABBR = /^(?:e\.g|i\.e|vs|etc|approx|cf|al|Dr|Mr|Mrs|Ms|Prof|Fig|St|Jr|Sr)$/i;
-  function firstSentence(text) {
-    var s = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
-    for (var i = 0; i < s.length; i++) {
-      var c = s.charAt(i);
-      if (c !== "." && c !== "!" && c !== "?") continue;
-      var next = s.charAt(i + 1);
-      if (next && next !== " ") continue;
-      var lastWord = s.slice(0, i).split(" ").pop().replace(/^[^A-Za-z]+/, "");
-      if (ABBR.test(lastWord)) continue;
-      if (/^[A-Z]$/.test(lastWord)) continue;
-      return s.slice(0, i + 1);
-    }
-    return s;
-  }
 
   function createUI() {
     var host = document.createElement("div");
@@ -276,7 +301,7 @@
       var body = el("div", "body");
       body.appendChild(el("p", "kicker", "evipedia · evidence review"));
       body.appendChild(el("p", "title", cardTitle(review)));
-      body.appendChild(el("p", "conclusion", firstSentence(review.er_conclusion)));
+      body.appendChild(el("p", "conclusion", review.er_conclusion_short || ""));
       var more = el("a", "more", "See the review →");
       more.href = reviewUrl(review.permalink);
       more.target = "_blank";

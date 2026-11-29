@@ -82,9 +82,10 @@
 <h2>Network requests</h2>
 <p>
   The extension makes a single type of network request: it downloads the public review index
-  (<code>reviews.json</code>) from evipedia.ai — the same public file the evipedia.ai widget
-  uses. This request carries <b>no user data</b>; it only fetches the list of reviews so terms
-  can be matched locally. No other servers are contacted.
+  (<code>reviews-compact.json</code>) from evipedia.ai — the same public file the evipedia.ai
+  widget uses — at most once a day, and keeps that copy on your device. This request carries
+  <b>no user data</b>; it only fetches the list of reviews so terms can be matched locally. No
+  other servers are contacted.
 </p>
 
 <h2>Permissions</h2>
@@ -93,8 +94,9 @@
     highlighting can work everywhere. It only reads the page's text locally to find matches; the
     extension holds no broad access to your sites' data.</li>
   <li><b>evipedia.ai access</b> — the only host permission; used to fetch the public
-    <code>reviews.json</code> index.</li>
-  <li><b>Storage</b> — to remember your popup preferences on your device.</li>
+    <code>reviews-compact.json</code> index.</li>
+  <li><b>Storage</b> — to remember your popup preferences and to keep the downloaded review
+    index, both on your device.</li>
   <li><b>Active tab</b> — to apply popup actions to the tab you're viewing.</li>
 </ul>
 

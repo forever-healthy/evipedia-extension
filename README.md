@@ -1,4 +1,4 @@
-![Version 0.4.5](https://img.shields.io/badge/Version-0.4.5-green.svg)
+![Version 0.4.6](https://img.shields.io/badge/Version-0.4.6-green.svg)
 ![Status: Beta](https://img.shields.io/badge/status-beta-orange.svg)
 [![Forever Healthy](https://img.shields.io/badge/(c)_2026-Forever_Healthy-573D7D.svg)](https://forever-healthy.org)
 ![evipedia.ai](./docs/evipedia-header.png)
@@ -13,7 +13,7 @@ Don't look any further. The Evipedia browser extension has you sorted.
 
 It scans whatever page you're on, recognizes any intervention Evipedia covers, and underlines it right there in the text. Hover for an instant evidence summary, or click through to the full review — no more switching tabs to look things up by hand.
 
-The extension currently recognizes **5,100+ terms across 780+ evidence reviews**.
+The extension currently recognizes **7,500+ terms across 930+ evidence reviews**.
 
 > **BETA** Feedback and bug reports are welcome via [GitHub issues](https://github.com/forever-healthy/evipedia-extension/issues).
 
@@ -23,7 +23,7 @@ This project is part of the Forever Healthy [Longevity AI Stack](https://forever
 
 > Chrome Web Store, Firefox Add-ons, and Safari App Store listings coming soon.
 
-All builds use the CSS Custom Highlight API, so they require a recent browser: **Chrome 105+**, **Firefox 140+**, or **Safari 17.4+**.
+All builds use the CSS Custom Highlight API, so they require a recent browser: **Chrome 105+**, **Firefox 140+**, or **Safari 17.2+**.
 
 ### Chrome
 
@@ -57,13 +57,13 @@ Once installed, open the [live demo page](https://forever-healthy.github.io/evip
 
 The extension scans the text of every page visited and highlights any term that matches a known evipedia review name (canonical or alternate). Hovering a highlighted term shows a card with the review summary; clicking it opens the full review on evipedia.ai.
 
-The highlights are applied client-side — no page content is sent anywhere. The extension fetches the review index once from `https://evipedia.ai/reviews.json` (the same public endpoint that the embeddable widget uses) and then resolves all terms from memory.
+The highlights are applied client-side — no page content is sent anywhere. The extension fetches the review index from `https://evipedia.ai/reviews-compact.json` (the same public endpoint that the embeddable widget uses) at most once a day, keeps that copy on the device, and resolves all terms from it.
 
 ## Privacy
 
 Everything runs locally on the user machine. The extension reads the text of the pages visited only in the browser to find matches — that text is never transmitted. No page content, URLs, browsing history, or personal data is ever sent to Evipedia or anyone else.
 
-Its only network request is a one-time download of the public review index (`/reviews.json`) from evipedia.ai — an ordinary file fetch that carries no user data. All matching, highlighting, and hover cards are computed entirely on-device.
+Its only network request is the download of the public review index (`/reviews-compact.json`) from evipedia.ai, at most once a day — an ordinary file fetch that carries no user data. All matching, highlighting, and hover cards are computed entirely on-device.
 
 It also never modifies the page's DOM or HTML — highlights are drawn as an overlay, leaving the site exactly as delivered.
 
