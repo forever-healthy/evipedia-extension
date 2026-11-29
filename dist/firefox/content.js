@@ -119,15 +119,24 @@
       var key = norm(k);
       if (key && !data.byKey[key]) { data.byKey[key] = review; strong[key] = true; }
     }
-    // When an ALTERNATE name matches two reviews (e.g. "Ascorbic Acid" is an
-    // alternate of both "Vitamin C" and "High-Dose Vitamin C to Treat Cancer"),
-    // prefer the general health-&-longevity review over a condition-specific one.
-    // Any other collision keeps first-in-array order, as before.
+    // When an ALTERNATE name matches two reviews, rank the candidates:
+    //   1. the general health-&-longevity review over a condition-specific one
+    //      (e.g. "Ascorbic Acid": "Vitamin C" over "High-Dose Vitamin C to Treat
+    //      Cancer"; "Retinol": "Vitamin A" over "Topical Retinol" for skin).
+    //   2. the review whose canonical name contains the term as a whole word —
+    //      "Aspirin" is an alternate of both "ECA" (a combination stack) and
+    //      "Low-Dose Aspirin"; the dedicated aspirin review should win.
+    // Ties keep first-in-array order.
+    function altScore(key, review) {
+      var cn = norm(review.canonical_name);
+      var named = new RegExp("(^|[^\\p{L}\\p{N}])" + escapeRegExp(key) + "($|[^\\p{L}\\p{N}])", "u").test(cn);
+      return (isGeneralTopic(review) ? 2 : 0) + (named ? 1 : 0);
+    }
     function claimAlt(k, review) {
       var key = norm(k);
       if (!key || strong[key]) return;                 // strong keys always win
       var cur = data.byKey[key];
-      if (!cur || (isGeneralTopic(review) && !isGeneralTopic(cur)))
+      if (!cur || altScore(key, review) > altScore(key, cur))
         data.byKey[key] = review;
     }
     // Pass 1: strong keys — slug, id, canonical name, permalink tail.
@@ -173,7 +182,7 @@
   // NB: diverges from widget.js — the card is built with DOM APIs/textContent
   // instead of innerHTML+escapeHtml (see render()), so escapeHtml is not needed.
 
-  var ABBR = /^(?:e\.g|i\.e|vs|etc|approx|cf|al|Dr|Mr|Mrs|Ms|Prof|Fig)$/i;
+  var ABBR = /^(?:e\.g|i\.e|vs|etc|approx|cf|al|Dr|Mr|Mrs|Ms|Prof|Fig|St|Jr|Sr)$/i;
   function firstSentence(text) {
     var s = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
     for (var i = 0; i < s.length; i++) {
@@ -374,6 +383,10 @@
     });
     var list = Object.keys(uniq).map(function (k) { return uniq[k]; });
     list.sort(function (a, b) { return b.length - a.length; });
+    // Kept alongside the regex (still longest-first) so a rejected match can be
+    // retried against the shorter names nested inside it — see nameLenAt().
+    data.__list = list;
+    data.__lower = list.map(function (n) { return n.toLowerCase(); });
     // Word boundaries are Unicode-aware (\p{L}\p{N}), so "gegen" doesn't match
     // inside "gegenüber", and a term followed by a dash (any \p{Pd}, or U+2212
     // minus) plus a digit is part of a number
@@ -383,6 +396,101 @@
       ? new RegExp("(^|[^\\p{L}\\p{N}])(" + list.map(namePattern).join("|") + ")(s?)(?![\\p{L}\\p{N}]|[\\p{Pd}\u2212]\\p{N})", "giu")
       : null;
     return data.__pattern;
+  }
+
+  // Does a name ending at text[i] end on a word boundary? Mirrors the lookahead
+  // in autoPattern(): no letter/digit next, and no dash + digit (number range).
+  function endsAt(text, i) {
+    var c = text.charAt(i);
+    if (!c) return true;
+    if (/[\p{L}\p{N}]/u.test(c)) return false;
+    return !(/[\p{Pd}\u2212]/u.test(c) && /\p{N}/u.test(text.charAt(i + 1)));
+  }
+
+  // Plural suffix after the name at text[start, start+len): "s", "S" or "". An
+  // uppercase "S" never pluralises an acronym ("AGES" is not "AGE"), so it
+  // returns null there to reject the match.
+  function pluralAt(text, start, len, data) {
+    var c = text.charAt(start + len);
+    if ((c !== "s" && c !== "S") || !endsAt(text, start + len + 1)) return "";
+    if (c === "S" && data.acronymForms[norm(text.substr(start, len))]) return null;
+    return c;
+  }
+
+  // Length of the longest known name SHORTER than maxLen that starts exactly at
+  // `start` in `lowerText` and ends on a word boundary, optionally after a plural
+  // "s" (see pluralAt) — or 0 if there is none.
+  // data.__lower is longest-first, so the first hit is the longest candidate.
+  function nameLenAt(lowerText, start, maxLen, data) {
+    var lower = data.__lower;
+    for (var i = 0; i < lower.length; i++) {
+      var n = lower[i], len = n.length;
+      if (len >= maxLen) continue;                       // longest-first: not there yet
+      if (lowerText.substr(start, len) !== n) continue;
+      if (!endsAt(lowerText, start + len) &&
+          !(lowerText.charAt(start + len) === "s" && endsAt(lowerText, start + len + 1))) continue;
+      return len;
+    }
+    return 0;
+  }
+
+  // The review an auto-matched surface form links to, or null when the match has
+  // to be rejected: an acronym seen in the wrong casing, an unknown name, a link
+  // back to the page we're on, or a term already linked under autoLinkOnce.
+  function resolveAuto(name, data) {
+    var key = norm(name);
+    var forms = data.acronymForms[key];
+    // Layer 1: an acronym name only counts in its exact casing, so the ordinary
+    // lowercase word ("same", "age", "hit") never links to the supplement,
+    // while the real acronym ("SAMe", "AGE", "HIT") does.
+    if (forms && forms.indexOf(name) === -1) return null;
+    var review = data.byKey[key];
+    if (!review) return null;
+    if (pointsToCurrentPage(review)) return null;        // don't link a page to itself
+    // autoLinkOnce de-dupes on the TERM, not the review: a review referenced by
+    // several names (e.g. "Evolocumab" and its brand "Repatha") highlights each
+    // distinct word once, rather than only the first-seen surface form.
+    if (config.autoLinkOnce && linkedTerms[key]) return null;
+    return review;
+  }
+
+  // Every term in one stretch of text, as { start, end, key, review }.
+  //
+  // The regex matches longest-first, so the name it finds at a given spot may be
+  // one we have to reject (self-link, wrong acronym casing, already linked). A
+  // rejected match must NOT swallow the text it covers, or a longer name would
+  // hide a perfectly good shorter one inside it and the term would only light up
+  // at some later occurrence on the page — e.g. the entry "silymarin (milk
+  // thistle); Bacopa monnieri" hiding both "silymarin" and "Bacopa monnieri".
+  // So on a rejection we retry with the shorter names starting at the same spot,
+  // and failing that resume one character in rather than past the whole match,
+  // so names nested further inside it still get their turn.
+  //
+  // Kept identical in the Evipedia widget (widget.js) and the browser extension
+  // (src/content.js): a change here is made in both.
+  function autoMatches(text, data, pattern) {
+    var out = [], lowerText = null, m; // lowerText is built on first rejection only
+    pattern.lastIndex = 0;
+    while ((m = pattern.exec(text))) {
+      var start = m.index + m[1].length; // skip the boundary char captured in m[1]
+      var name = m[2];
+      var review = null, plural = "";
+      while (name) {
+        plural = pluralAt(text, start, name.length, data);
+        review = plural === null ? null : resolveAuto(name, data);
+        if (review) break;
+        if (lowerText === null) lowerText = text.toLowerCase();
+        var len = nameLenAt(lowerText, start, name.length, data);
+        name = len ? text.substr(start, len) : null;
+      }
+      if (!name) { pattern.lastIndex = start + 1; continue; }
+      var end = start + name.length + plural.length; // include a plural "s"
+      pattern.lastIndex = end; // may be shorter than the raw match
+      var key = norm(name);
+      out.push({ start: start, end: end, key: key, review: review });
+      if (config.autoLinkOnce) linkedTerms[key] = true;
+    }
+    return out;
   }
 
   // No layout/display checks are needed: the Highlight API paints Ranges without
@@ -429,30 +537,17 @@
   // several text nodes (Ranges can). No DOM mutation, so offsets stay valid
   // across matches and the page layout is untouched.
   function autoHighlight(run, data, pattern, hl) {
-    var text = run.text;
-    pattern.lastIndex = 0;
-    var added = 0, m;
-    while ((m = pattern.exec(text))) {
-      var name = m[2];
-      var start = m.index + m[1].length;
-      var end = start + name.length + m[3].length;  // include a plural "s" (GLP-1s)
-      var key = norm(name);
-      var forms = data.acronymForms[key];
-      if (forms && forms.indexOf(name) === -1) continue;
-      var review = data.byKey[key];
-      if (!review) continue;
-      if (pointsToCurrentPage(review)) continue;
-      if (config.autoLinkOnce && linkedTerms[key]) continue;
-      var s = locate(run, start, false), e = locate(run, end, true);
-      if (!s || !e) continue;
+    var added = 0;
+    autoMatches(run.text, data, pattern).forEach(function (mt) {
+      var s = locate(run, mt.start, false), e = locate(run, mt.end, true);
+      if (!s || !e) return;
       var range = document.createRange();
       range.setStart(s.node, s.offset);
       range.setEnd(e.node, e.offset);
       hl.add(range);
-      highlightRanges.push({ range: range, review: review, nodes: run.nodes.slice(s.i, e.i + 1) });
+      highlightRanges.push({ range: range, review: mt.review, nodes: run.nodes.slice(s.i, e.i + 1) });
       added++;
-      if (config.autoLinkOnce) linkedTerms[key] = true;
-    }
+    });
     return added;
   }
 

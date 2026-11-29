@@ -1,6 +1,21 @@
 # Evipedia Extension - Change Log
 
 
+### v0.4.4 — 2026-11-29
+
+* **The right review for a shared name** — when two reviews carry the same alternate name, the
+  one named after the term now wins: "aspirin" leads to Low-Dose Aspirin (was ECA),
+  "acetylcysteine" to N-Acetylcysteine, "methylfolate" to L-Methylfolate.
+* **Terms hidden inside a longer name** — when a longer name is rejected (already highlighted,
+  the page's own review, an acronym in the wrong casing), the shorter names inside it are still
+  highlighted at that spot.
+* **Acronym plurals** — an uppercase "S" no longer turns an acronym into its plural ("AGES" is
+  not "AGE").
+* **Hover card** — the first sentence is no longer cut at "St.": the card of St. John's Wort
+  showed only "St.".
+* The matching code is now the same as in the Evipedia widget (1.0.12), so both mark the same
+  terms and lead to the same review.
+
 ### v0.4.3 — 2026-10-13
 
 * **Fewer false highlights** — "may" (a Hawthorn alias) is no longer auto-highlighted, as it
