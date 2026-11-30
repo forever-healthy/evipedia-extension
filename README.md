@@ -21,26 +21,34 @@ This project is part of the Forever Healthy [Longevity AI Stack](https://forever
 
 ## Install
 
-> Chrome Web Store, Firefox Add-ons, and Safari App Store listings coming soon.
+Install it from your browser's store; it then updates by itself:
+
+* **Chrome** (and Edge, Brave, other Chromium browsers): [Chrome Web Store](https://chromewebstore.google.com/detail/cbmdgelmabilicbjginibejijafadipm)
+* **Firefox**: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/b850bc0d1a5e4d42be1a/)
+* **Safari** (Mac, iPhone, iPad): [App Store](https://apps.apple.com/app/id6789929264)
 
 All builds use the CSS Custom Highlight API, so they require a recent browser: **Chrome 105+**, **Firefox 140+**, or **Safari 17.2+**.
 
-### Chrome
+### Install from a zip (for developers)
+
+The same builds as unpacked zips, to test or inspect a build. They do not update by themselves.
+
+#### Chrome
 
 1. Download **[evipedia-chrome.zip](https://github.com/forever-healthy/evipedia-extension/raw/main/releases/evipedia-chrome.zip)** and unzip it.
 2. Open `chrome://extensions`
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the unzipped **`evipedia-chrome`** folder (the one containing `manifest.json`).
 
-### Firefox
+#### Firefox
 
-Firefox loads unpacked extensions **temporarily** — they're removed when Firefox restarts. (A permanent, auto-updating install via the Firefox Add-ons gallery is coming soon.)
+Firefox loads unpacked extensions **temporarily** — they're removed when Firefox restarts.
 
 1. Download **[evipedia-firefox.zip](https://github.com/forever-healthy/evipedia-extension/raw/main/releases/evipedia-firefox.zip)** and unzip it.
 2. Open `about:debugging#/runtime/this-firefox`
 3. Click **Load Temporary Add-on…** and select the **`manifest.json`** inside the unzipped **`evipedia-firefox`** folder.
 
-### Safari
+#### Safari
 
 Safari only installs unpacked extensions **temporarily** — they're removed when you quit Safari, so you re-add each session.
 
